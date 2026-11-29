@@ -1,0 +1,2 @@
+Layer, M, N, K,
+smollm2_qproj_prefill_scaled, 128, 512, 512,

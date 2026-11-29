@@ -1,0 +1,2 @@
+Layer, M, N, K,
+deep_reduction_K, 64, 64, 4096,

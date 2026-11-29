@@ -1,0 +1,2 @@
+Layer, M, N, K,
+short_wide_N, 64, 4096, 64,

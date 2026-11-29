@@ -1,0 +1,74 @@
+[
+  {
+    "workload": "square_256",
+    "best_cycles_df": "OS",
+    "best_dram_df": "OS",
+    "ws_min_filter_sram": true,
+    "is_min_ifmap_sram": true,
+    "os_min_ofmap_sram": true
+  },
+  {
+    "workload": "square_512",
+    "best_cycles_df": "OS",
+    "best_dram_df": "OS",
+    "ws_min_filter_sram": true,
+    "is_min_ifmap_sram": true,
+    "os_min_ofmap_sram": true
+  },
+  {
+    "workload": "tall_skinny_M",
+    "best_cycles_df": "WS",
+    "best_dram_df": "OS",
+    "ws_min_filter_sram": true,
+    "is_min_ifmap_sram": true,
+    "os_min_ofmap_sram": true
+  },
+  {
+    "workload": "tall_narrow_N",
+    "best_cycles_df": "WS",
+    "best_dram_df": "OS",
+    "ws_min_filter_sram": true,
+    "is_min_ifmap_sram": true,
+    "os_min_ofmap_sram": true
+  },
+  {
+    "workload": "short_wide_N",
+    "best_cycles_df": "IS",
+    "best_dram_df": "OS",
+    "ws_min_filter_sram": true,
+    "is_min_ifmap_sram": true,
+    "os_min_ofmap_sram": true
+  },
+  {
+    "workload": "short_wide_decode",
+    "best_cycles_df": "IS",
+    "best_dram_df": "OS",
+    "ws_min_filter_sram": true,
+    "is_min_ifmap_sram": true,
+    "os_min_ofmap_sram": true
+  },
+  {
+    "workload": "deep_reduction_K",
+    "best_cycles_df": "OS",
+    "best_dram_df": "OS",
+    "ws_min_filter_sram": true,
+    "is_min_ifmap_sram": true,
+    "os_min_ofmap_sram": true
+  },
+  {
+    "workload": "smollm2_qproj_prefill_scaled",
+    "best_cycles_df": "OS",
+    "best_dram_df": "OS",
+    "ws_min_filter_sram": true,
+    "is_min_ifmap_sram": true,
+    "os_min_ofmap_sram": true
+  },
+  {
+    "workload": "smollm2_qproj_decode",
+    "best_cycles_df": "OS",
+    "best_dram_df": "OS",
+    "ws_min_filter_sram": true,
+    "is_min_ifmap_sram": true,
+    "os_min_ofmap_sram": true
+  }
+]
