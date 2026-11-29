@@ -118,8 +118,8 @@ def plot_part2() -> None:
         "short_wide_N": "Short/Wide\n64x64x4096",
         "short_wide_decode": "Small Decode\n16x256x2048",
         "deep_reduction_K": "Deep-K\n64x4096x64",
-        "smollm2_qproj_prefill_scaled": "SmolLM2 Prefill\n128x512x512",
-        "smollm2_qproj_decode": "SmolLM2 Decode\n1x1024x1024",
+        "smollm2_qproj_prefill_scaled": "SmolLM2 Prefill\n(1:2 M, 1:4 K/N)\n128x512x512",
+        "smollm2_qproj_decode": "SmolLM2 Decode\n(1:2 K/N)\n1x1024x1024",
     }
 
     dfs = ["WS", "OS", "IS"]

@@ -41,8 +41,8 @@ WORKLOADS = [
     ("short_wide_N", "Short/Wide (Large N)", 64, 64, 4096),
     ("short_wide_decode", "Short/Wide (Small-Batch Decode)", 16, 256, 2048),
     ("deep_reduction_K", "Deep Reduction (Large K)", 64, 4096, 64),
-    ("smollm2_qproj_prefill_scaled", "SmolLM2 Prefill (Scaled 1:4)", 128, 512, 512),
-    ("smollm2_qproj_decode", "SmolLM2 Decode (M=1)", 1, 1024, 1024),
+    ("smollm2_qproj_prefill_scaled", "SmolLM2 Prefill (Scaled 1:2 M, 1:4 K/N)", 128, 512, 512),
+    ("smollm2_qproj_decode", "SmolLM2 Decode (M=1, Scaled 1:2 K/N)", 1, 1024, 1024),
 ]
 
 DATAFLOWS = ["ws", "os", "is"]
@@ -124,8 +124,10 @@ def main() -> None:
                 acc_csv = run_out_dir / "DETAILED_ACCESS_REPORT.csv"
                 bw_csv = run_out_dir / "BANDWIDTH_REPORT.csv"
                 if comp_csv.exists() and acc_csv.exists() and bw_csv.exists():
-                    wall_s = 0.0
+                    wall_s = None
+                    cached = True
                 else:
+                    cached = False
                     if run_out_dir.exists():
                         shutil.rmtree(run_out_dir, ignore_errors=True)
                     t0 = time.perf_counter()
@@ -160,8 +162,11 @@ def main() -> None:
                 dram_filter = int(float(acc["DRAM Filter Reads"]))
                 dram_ofmap = int(float(acc["DRAM OFMAP Writes"]))
 
-                # Verify exact MAC count from compute_util * compute_cycles * N_PE
+                # Cross-check overall_util / 100 * total_cycles * (ARRAY_H * ARRAY_W) against expected M*K*N MACs
                 implied_macs = round(overall_util / 100.0 * total_cycles * ARRAY_H * ARRAY_W)
+                assert abs(implied_macs - expected_macs) <= max(1, round(1e-4 * expected_macs)), (
+                    f"MAC mismatch for {run_name}: implied={implied_macs}, expected={expected_macs}"
+                )
                 row = {
                     "bw_mode": bw_mode,
                     "bw_limit": bw_val,
@@ -190,13 +195,15 @@ def main() -> None:
                     "avg_ifmap_dram_bw": float(bw_rep["Avg IFMAP DRAM BW"]),
                     "avg_filter_dram_bw": float(bw_rep["Avg FILTER DRAM BW"]),
                     "avg_ofmap_dram_bw": float(bw_rep["Avg OFMAP DRAM BW"]),
-                    "wall_seconds": round(wall_s, 3),
+                    "cached": cached,
+                    "wall_seconds": "" if wall_s is None else round(wall_s, 3),
                 }
                 rows.append(row)
+                wall_str = "cached" if wall_s is None else f"{wall_s:.2f}s"
                 print(
                     f"[{bw_mode:4s}] {w_name:28s} {df.upper()} | cyc={total_cycles:8d} (stall={stall_cycles:7d}) | "
                     f"util={overall_util:6.2f}% | map={mapping_eff:6.2f}% | "
-                    f"SRAM={row['sram_total_accesses']:10d} | DRAM={row['dram_total_accesses']:10d} | {wall_s:.2f}s",
+                    f"SRAM={row['sram_total_accesses']:10d} | DRAM={row['dram_total_accesses']:10d} | {wall_str}",
                     flush=True,
                 )
 
@@ -206,7 +213,7 @@ def main() -> None:
         writer.writeheader()
         writer.writerows(rows)
 
-    # Verify Operand Protection Invariant under CALC mode
+    # Verify Operand Protection Invariant (<= check; IS ties WS/OS on IFMAP reads in tall_narrow_N) under CALC mode
     calc_rows = [r for r in rows if r["bw_mode"] == "CALC"]
     invariants = []
     for w_name, _, _, _, _ in WORKLOADS:
@@ -214,8 +221,10 @@ def main() -> None:
         ws_min_filt = sub["WS"]["sram_filter_reads"] <= min(sub["OS"]["sram_filter_reads"], sub["IS"]["sram_filter_reads"])
         is_min_ifmap = sub["IS"]["sram_ifmap_reads"] <= min(sub["WS"]["sram_ifmap_reads"], sub["OS"]["sram_ifmap_reads"])
         os_min_ofmap = sub["OS"]["sram_ofmap_writes"] <= min(sub["WS"]["sram_ofmap_writes"], sub["IS"]["sram_ofmap_writes"])
-        best_cyc = min(sub.values(), key=lambda x: x["total_cycles"])["dataflow"]
-        best_dram = min(sub.values(), key=lambda x: x["dram_total_accesses"])["dataflow"]
+        min_cyc = min(r["total_cycles"] for r in sub.values())
+        min_dram = min(r["dram_total_accesses"] for r in sub.values())
+        best_cyc = " / ".join(df for df in ("WS", "OS", "IS") if sub[df]["total_cycles"] == min_cyc)
+        best_dram = " / ".join(df for df in ("WS", "OS", "IS") if sub[df]["dram_total_accesses"] == min_dram)
         invariants.append(
             {
                 "workload": w_name,

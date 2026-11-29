@@ -1,2 +1,2 @@
 Layer, M, N, K,
-smollm2_qproj_decode, 1, 2048, 2048,
+smollm2_qproj_decode, 1, 1024, 1024,

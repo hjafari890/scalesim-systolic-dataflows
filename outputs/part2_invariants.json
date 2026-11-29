@@ -18,7 +18,7 @@
   {
     "workload": "tall_skinny_M",
     "best_cycles_df": "WS",
-    "best_dram_df": "OS",
+    "best_dram_df": "OS / IS",
     "ws_min_filter_sram": true,
     "is_min_ifmap_sram": true,
     "os_min_ofmap_sram": true

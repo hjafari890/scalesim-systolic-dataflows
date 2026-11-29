@@ -5,8 +5,8 @@ Runs BOTH:
      8 extreme matrix configurations (M_R, N_R, P_R) in {5, 500}^3 for WS, IS, OS.
   2. Tier 1B: Cycle-accurate SCALE-Sim v2.0.2 GEMM simulations under:
        - Matched variable arrays (ArrayHeight = Sr, ArrayWidth = Sc per Raja Table I)
-       - Fixed 32x32 and 64x64 hardware arrays (showing why dataflow rankings flip
-         when array dimensions cannot resize per workload).
+       - Fixed 32x32 hardware array (showing how dataflow rankings change when
+         array dimensions cannot resize per workload).
 
 Also audits and quantifies discrepancies between Raja (2024) and SCALE-Sim v2.0.2.
 """
@@ -307,20 +307,29 @@ def main() -> None:
         ],
     }
     for cfg_label in matched_by_cfg:
-        best_raja_e = min(matched_by_cfg[cfg_label], key=lambda x: x["raja_energy_uj"])
-        best_sim_cyc = min(matched_by_cfg[cfg_label], key=lambda x: x["sim_cycles"])
-        best_sim_dram = min(matched_by_cfg[cfg_label], key=lambda x: x["dram_total_accesses"])
-        best_fix32_cyc = min(fixed_by_cfg[cfg_label], key=lambda x: x["sim_cycles"])
+        m_items = matched_by_cfg[cfg_label]
+        f_items = fixed_by_cfg[cfg_label]
+
+        def tied_winners(items: list[dict], key: str, tol: float = 1e-9) -> tuple[str, float]:
+            best_val = min(float(x[key]) for x in items)
+            winners = [x["dataflow"] for x in items if abs(float(x[key]) - best_val) <= tol]
+            return " / ".join(winners), best_val
+
+        raja_e_dfs, raja_e_val = tied_winners(m_items, "raja_energy_uj", tol=1e-9)
+        sim_c_dfs, sim_c_val = tied_winners(m_items, "sim_cycles", tol=0.5)
+        fix32_dfs, fix32_val = tied_winners(f_items, "sim_cycles", tol=0.5)
+        dram_vals = {int(x["dram_total_accesses"]) for x in m_items}
         audit["ranking_comparison"].append(
             {
                 "config": cfg_label,
-                "best_raja_energy_df": best_raja_e["dataflow"],
-                "best_raja_energy_uj": round(best_raja_e["raja_energy_uj"], 4),
-                "best_matched_sim_cycles_df": best_sim_cyc["dataflow"],
-                "best_matched_sim_cycles": best_sim_cyc["sim_cycles"],
-                "best_matched_dram_df": best_sim_dram["dataflow"],
-                "best_fixed32_cycles_df": best_fix32_cyc["dataflow"],
-                "best_fixed32_cycles": best_fix32_cyc["sim_cycles"],
+                "best_raja_energy_dfs": raja_e_dfs,
+                "best_raja_energy_uj": round(raja_e_val, 4),
+                "best_matched_sim_cycles_dfs": sim_c_dfs,
+                "best_matched_sim_cycles": int(sim_c_val),
+                "matched_dram_identical_across_dfs": len(dram_vals) == 1,
+                "matched_dram_words": min(dram_vals),
+                "best_fixed32_cycles_dfs": fix32_dfs,
+                "best_fixed32_cycles": int(fix32_val),
             }
         )
 
