@@ -4,7 +4,7 @@ Runs BOTH:
   1. Tier 1A: Exact analytical Equations (1)-(3) from Raja (2024) across all
      8 extreme matrix configurations (M_R, N_R, P_R) in {5, 500}^3 for WS, IS, OS.
   2. Tier 1B: Cycle-accurate SCALE-Sim v2.0.2 GEMM simulations under:
-       - Matched variable arrays (ArrayHeight = Sr, ArrayWidth = Sc per Raja Table I)
+       - Matched variable arrays (one stationary tile in SCALE-Sim row/column order)
        - Fixed 32x32 hardware array (showing how dataflow rankings change when
          array dimensions cannot resize per workload).
 
@@ -316,6 +316,7 @@ def main() -> None:
             return " / ".join(winners), best_val
 
         raja_e_dfs, raja_e_val = tied_winners(m_items, "raja_energy_uj", tol=1e-9)
+        sim_e_dfs, sim_e_val = tied_winners(m_items, "sim_const_power_energy_uj")
         sim_c_dfs, sim_c_val = tied_winners(m_items, "sim_cycles", tol=0.5)
         fix32_dfs, fix32_val = tied_winners(f_items, "sim_cycles", tol=0.5)
         dram_vals = {int(x["dram_total_accesses"]) for x in m_items}
@@ -324,6 +325,8 @@ def main() -> None:
                 "config": cfg_label,
                 "best_raja_energy_dfs": raja_e_dfs,
                 "best_raja_energy_uj": round(raja_e_val, 4),
+                "best_matched_sim_energy_dfs": sim_e_dfs,
+                "best_matched_sim_energy_uj": sim_e_val,
                 "best_matched_sim_cycles_dfs": sim_c_dfs,
                 "best_matched_sim_cycles": int(sim_c_val),
                 "matched_dram_identical_across_dfs": len(dram_vals) == 1,

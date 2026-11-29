@@ -1,61 +1,59 @@
-# SCALE-Sim Systolic Array Dataflows (WS, IS, OS)
+# Systolic-array dataflows in SCALE-Sim
 
-Compulsory project for *Efficient AI Computation on Modern Hardware*. Using **SCALE-Sim v2.0.2**, this repo reproduces Tejas Raja's 2024 systolic-array paper (`arXiv:2410.22595`) across Weight-, Input-, and Output-Stationary (WS, IS, OS) dataflows, then evaluates a fixed `32×32` array across diverse matrix shapes and DRAM bandwidth limits.
+## 1. Reproducing Raja (2024)
 
-*(Companion selectable-part repo: [`Azimi2kht/QuaRot-Reproduction` (`feat/gptq2d-extension`)](https://github.com/Azimi2kht/QuaRot-Reproduction/tree/feat/gptq2d-extension).)*
+We evaluated all eight combinations of 5 and 500 with weight-stationary (WS), input-stationary (IS), and output-stationary (OS) dataflows. The table compares the lowest bars visible in Raja’s Figure 6 with two estimates of PE energy. Both use 2.17 mW per PE at 700 MHz. The first uses cycles from Equation 2 and geometry from Table I. The second uses SCALE-Sim 2.0.2 cycles on an array sized for one stationary tile. Memory energy is excluded. [Paper, pp. 3–4](https://arxiv.org/pdf/2410.22595#page=3) · [All 24 results](outputs/part1_summary.csv)
 
----
+| Paper shape (M×N×P) | Fig. 6 minimum, by eye | Equations 1–3, minimum (µJ) | Matched SCALE-Sim, minimum (µJ) |
+|---|---|---|---|
+| 5×5×5 | All | All · 0.001395 | OS · 0.000930 |
+| 5×5×500 | WS | WS · 0.039758 | WS · 0.039680 |
+| 5×500×5 | OS | OS · 0.039758 | OS · 0.039293 |
+| 5×500×500 | WS / OS | WS / OS · 7.812 | OS · 7.7655 |
+| 500×5×5 | IS | IS · 0.039758 | IS · 0.039680 |
+| 500×5×500 | WS / IS | IS · 7.812 | WS / IS · 7.80425 |
+| 500×500×5 | OS | IS / OS · 11.64825 | OS · 7.7655 |
+| 500×500×500 | All | All · 1548.45 | OS · 1160.175 |
 
-## Part 1: Reproducing Raja (2024)
+With one long dimension, all three comparisons favor keeping the smaller pair stationary. On 5×5×500, OS finishes five cycles before WS but powers 2,500 PEs against 25 for WS. Figure 6 also puts IS near 4,000 nJ and OS near 8,000 nJ there, although the printed equations give both 3,975.75 nJ. The two differing ties above are consistent with a change in row orientation because Equation 2 counts the row dimension twice. The paper gives no raw values or simulator configuration to confirm that explanation.
 
-Raja's paper computes $W_{M_R \times N_R} \cdot I_{N_R \times P_R} = O_{M_R \times P_R}$ and resizes the physical array $(S_R, S_C)$ to match each stationary matrix across the eight corner shapes $(M_R, N_R, P_R) \in \{5, 500\}^3$. Since SCALE-Sim GEMM mode computes $\mathrm{IFMAP}_{M_S \times K_S} \times \mathrm{Filter}_{K_S \times N_S} = \mathrm{OFMAP}_{M_S \times N_S}$, `scripts/part1_raja_reproduction.py` uses the exact bijection $(M_S, K_S, N_S) = (P_R, N_R, M_R)$ so every operand matrix keeps the same dimensions.
+SCALE-Sim computes the transpose of Raja’s product, IᵀWᵀ. In paper coordinates, its physical rows and columns are (N,M) for WS, (N,P) for IS, and (P,M) for OS. Compared with Table I, WS and OS exchange axes. In our single-tile, zero-stall runs, WS and IS report 2H+W+T−3 cycles for height H, width W, and stream length T. OS has no stationary-operand preload and reports H+W+T−3. At 500³ this gives 1,997 cycles for WS/IS and 1,497 for OS, against 1,998 from Equation 2. The 100 MiB buffers per operand and CALC bandwidth are our choices. A separate 32×32 sweep shows the effect of fixing the PE count. [Fixed-array results](outputs/part1_fixed32_contrast.csv)
 
-**What happened:** We recover Raja's main trend—mapping the two smallest dimensions to the array cuts analytical energy by **100x–149x** (e.g., `0.040 uJ` vs. `3.98 uJ` on `5x5x500`, and `7.81 uJ` vs. `1164.8 uJ` on `5x500x500` and `500x5x500`). Exact cycle counts differ from Raja's equations for four reasons:
-1. **OS has no preload phase:** Raja charges $2S_R + S_C + T - 2$ to all dataflows, whereas OS streams both operands simultaneously in $S_R + S_C + T - 3$ cycles (`1,497` vs. `1,998` on `500^3`, `-501` cycles).
-2. **WS axis convention:** SCALE-Sim maps reduction depth $K_S$ to rows (`ArrayHeight`) and output channels $N_S$ to columns (`ArrayWidth`), reversing Raja's WS dimensions whenever $M_R \neq N_R$ (`+494` / `-496` cycle shifts).
-3. **Off-by-1 wavefront fencepost:** SCALE-Sim uses `-3` instead of `-2` (`-1` cycle in IS and symmetric WS).
-4. **Fixed vs. resizable hardware:** Raja scales silicon up to `500×500` (250,000 PEs), charges full-array power even at `0.33%` utilization, and skips memory energy. On a fixed `32×32` array, Raja's energy ties (`5x5x5`, `5x500x500`, `500x500x5`, `500x500x500`) resolve in favor of **OS** (`66`, `8,991`, `8,991`, and `143,871` cycles), while `500x5x500` is a **WS / IS tie** at `9,503` cycles vs. `17,151` OS cycles.
+![Paper-equation and simulated PE energy, matched cycles, and fixed-array cycles](outputs/figures/part1_raja_energy_and_cycles.png)
 
-![Part 1 Raja reproduction and fixed 32x32 contrast](outputs/figures/part1_raja_energy_and_cycles.png)
+## 2. Fixed 32×32 array
 
----
+All flows use 1,024 PEs and three 128 KiB double-buffered SRAMs. CALC estimates bandwidth. USER supplies 16 words/cycle to each of the input, filter, and output interfaces. The table gives the fastest flow and its reported cycles. The CSV includes all four metrics for each of the 54 runs. [Full results](outputs/part2_summary.csv)
 
-## Part 2: Fixed `32×32` Array Exploration
+| Workload (M×K×N) | CALC | USER |
+|---|---:|---:|
+| Square 256×256×256 | OS · 20,351 | OS · 20,351 |
+| Square 512×512×512 | OS · 146,943 | WS / IS · 1,047,107 |
+| Tall 4096×64×64 | WS · 16,759 | WS · 63,546 |
+| Tall 2048×256×16 | WS · 17,135 | WS · 260,200 |
+| Wide 64×64×4096 | IS · 16,759 | IS · 63,546 |
+| Wide 16×256×2048 | IS · 17,135 | IS · 260,200 |
+| Deep reduction 64×4096×64 | OS · 16,631 | OS · 63,546 |
+| Scaled SmolLM2 prefill 128×512×512 | OS · 36,735 | WS · 91,826 |
+| Scaled SmolLM2 decode 1×1024×1024 | OS · 34,751 | OS · 1,046,882 |
 
-We fixed one systolic array (`32×32`, 1,024 PEs, `128 kB` IFMAP / Filter / OFMAP double-buffered SRAMs) and swept square, tall/skinny, short/wide, deep-reduction, and downscaled `SmolLM2-1.7B` `q_proj` shapes (`2048` hidden dim scaled to `1:2 M, 1:4 K/N` prefill and `1:2 K/N` decode) under ideal (`CALC`) and capped (`USER BW=16` words/cycle) DRAM bandwidth.
+Square-256 and the three shapes with a dimension of 4,096 each require 16,777,216 MACs. For tall, wide, and deep products, respectively, WS reuses weights, IS reuses inputs, and OS retains partial sums. Each winner maps a 64×64 operand in four full tiles and streams 4,096 steps per tile. This spreads pipeline overhead over a long stream and gives 97.8–98.5% overall utilization in CALC. In single-token decode, OS fills only one of 32 rows and reaches 2.95%.
 
-| Workload $(M \times K \times N)$ | Shape | Winner (`CALC`) | Cycles (`CALC`) | Util (`CALC`) | Winner (`USER BW=16`) | Cycles (`BW=16`) |
-| :--- | :--- | :---: | :---: | :---: | :---: | :---: |
-| `square_256` `(256×256×256)` | Approx. Square | **OS** | 20,351 | 80.51% | **OS** | 20,351 |
-| `tall_skinny_M` `(4096×64×64)` | Tall / Skinny | **WS** | 16,759 | 97.76% | **WS** | 63,546 |
-| `short_wide_N` `(64×64×4096)` | Short / Wide | **IS** | 16,759 | 97.76% | **IS** | 63,546 |
-| `deep_reduction_K` `(64×4096×64)` | Deep Reduction $K$ | **OS** | 16,631 | 98.51% | **OS** | 63,546 |
-| `smollm2_qproj_prefill_scaled` `(128×512×512)` | Scaled LLM Prefill (`1:2 M, 1:4 K/N`) | **OS** | 36,735 | 89.20% | **WS** (`3.96x` vs. OS) | 91,826 |
-| `smollm2_qproj_decode` `(1×1024×1024)` | Scaled LLM Decode (`M=1, 1:2 K/N`) | **OS** | 34,751 | 2.95% | **OS / IS** (~tie) | 1,046,882 |
+The bandwidth limit changes the square-512 winner to WS/IS. On prefill, OS records 5.77M filter DRAM reads and 327,146 stall cycles against 1.31M and 34,995 for WS. This supports repeated filter refills as an explanation for the 3.96× cycle difference. The experiment uses one buffer capacity, so it cannot isolate capacity as the cause.
 
-**Main takeaways:**
-- **Operand protection (9/9 workloads via `<=`):** WS always minimizes Filter SRAM reads, IS always minimizes IFMAP SRAM reads (`IS` ties `WS` and `OS` on `tall_narrow_N`), and OS always minimizes OFMAP SRAM writes.
-- **Shape decides the `CALC` winner:** Pinning the two smallest dimensions in PEs and streaming the longest axis yields 97.8%–98.5% utilization (**WS** for large $M$, **IS** for large $N$, **OS** for deep $K$, where OS cuts OFMAP SRAM writes by **120x** vs. WS/IS).
-- **Bandwidth flips rankings & starves decode:** Under `BW=16`, single-token decode (`M=1`) drops below **0.1%** PE utilization (`19.6x–30.1x` slowdown, with **OS** `1,046,882` and **IS** `1,046,914` effectively tied). On `128×512×512` scaled prefill, double-buffered `128 kB` SRAM spills make **WS 3.96x faster than OS** (`91,826` vs. `363,881` cycles) because OS issues `4.4x` more Filter DRAM reads than WS (`5.77M` vs. `1.31M` words under `USER BW=16`). (DRAM counts are compared strictly within `USER` mode because `CALC` and `USER` use different DRAM accounting in SCALE-Sim v2.0.2.)
+**Metric definitions.** Total Cycles ends at the last compute-side output request and excludes the final DRAM drain. Overall PE utilization is 100 × useful MACs / (1,024 × Total Cycles). At each memory level, accesses sum input reads, filter reads, and output writes in simulator words (one byte in v2.0.2). Compare DRAM counts within a bandwidth mode. The OS SRAM-write counter includes padded tile height plus width per tile. For deep reduction it reports 4,352 writes for 4,096 output elements, against 524,288 writes for WS or IS.
 
-![Part 2 cycles and PE utilization](outputs/figures/part2_cycles_and_utilization.png)
-![Part 2 SRAM and DRAM traffic](outputs/figures/part2_sram_and_dram_traffic.png)
-![Part 2 bandwidth stall sensitivity](outputs/figures/part2_bw_stalls_comparison.png)
+[Cycles and utilization](outputs/figures/part2_cycles_and_utilization.png) · [CALC memory traffic](outputs/figures/part2_sram_and_dram_traffic.png) · [Bandwidth sensitivity](outputs/figures/part2_bw_stalls_comparison.png)
 
----
+## Reproduction
 
-## How to run
+The CSVs and raw reports in `outputs/` can be inspected directly. To rebuild the figures from the saved CSVs, install the dependencies and run the plot script.
 
-```bash
-pip install scalesim matplotlib
-
-python scripts/part1_raja_reproduction.py
-python scripts/part2_fixed_array_dse.py
+```sh
+python -m pip install scalesim==2.0.2 matplotlib
 python scripts/plot_scalesim_results.py
 ```
 
-### Repository layout
+For new simulations, run `python scripts/part1_raja_reproduction.py` and `python scripts/part2_fixed_array_dse.py`, then rebuild the figures. Part 1 replaces its reports. Part 2 reuses runs with all three report files present. Move `outputs/part2_raw/` aside before running Part 2 for a clean reproduction, including after changing a configuration or topology.
 
-- `scripts/` — runnable experiment and plotting scripts (`part1_raja_reproduction.py`, `part2_fixed_array_dse.py`, `plot_scalesim_results.py`)
-- `configs/` & `topologies/` — generated SCALE-Sim v2.0.2 hardware configs and GEMM CSV topologies
-- `outputs/` — summary CSVs (`part1_summary.csv`, `part1_fixed32_contrast.csv`, `part2_summary.csv`), audits (`part1_discrepancy_audit.json`, `part2_invariants.json`), raw logs, and plots in `outputs/figures/`
+[Selectable part: QuaRot reproduction](https://github.com/Azimi2kht/QuaRot-Reproduction/tree/feat/gptq2d-extension)

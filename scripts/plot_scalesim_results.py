@@ -56,7 +56,7 @@ def plot_part1() -> None:
     ax.grid(axis="y", linestyle="--", alpha=0.4)
     ax.legend()
 
-    # (b) SCALE-Sim matched-array cycles vs Raja Eq.(2)
+    # (b) SCALE-Sim matched-array cycles
     ax = axes[0, 1]
     for i, df in enumerate(dfs):
         vals = [float(m_map[(c, df)]["sim_cycles"]) for c in configs]
@@ -68,14 +68,15 @@ def plot_part1() -> None:
     ax.grid(axis="y", linestyle="--", alpha=0.4)
     ax.legend()
 
-    # (c) SCALE-Sim matched-array DRAM total accesses (words, log scale)
+    # (c) Same energy model as (a), using matched-array simulator cycles
     ax = axes[1, 0]
     for i, df in enumerate(dfs):
-        vals = [float(m_map[(c, df)]["dram_total_accesses"]) for c in configs]
+        vals = [float(m_map[(c, df)]["sim_const_power_energy_uj"]) for c in configs]
         ax.bar(x + (i - 1) * width, vals, width, label=df, color=colors[df])
     ax.set_yscale("log")
-    ax.set_title("(c) SCALE-Sim Total DRAM Accesses (Omitted by Raja Eq. 1)")
-    ax.set_ylabel("DRAM Words (log scale)")
+    ax.sharey(axes[0, 0])
+    ax.set_title("(c) Matched Array: PE Energy from SCALE-Sim Cycles")
+    ax.set_ylabel("Energy (µJ, log scale)")
     ax.set_xticks(x)
     ax.set_xticklabels(configs, rotation=30, ha="right", fontsize=8)
     ax.grid(axis="y", linestyle="--", alpha=0.4)
@@ -195,7 +196,7 @@ def plot_part2() -> None:
 
     ax2.set_xticks(x)
     ax2.set_xticklabels([short_labels.get(w, w) for w in workloads], fontsize=8.5)
-    fig.suptitle("Compulsory Part 2: Memory Traffic Breakdown on Fixed $32\\times 32$ Array (128 kB SRAMs)", fontsize=13, fontweight="bold")
+    fig.suptitle("Compulsory Part 2: Memory Traffic Breakdown on Fixed $32\\times 32$ Array (CALC, 128 KiB per SRAM)", fontsize=13, fontweight="bold")
     fig.tight_layout(rect=[0, 0, 1, 0.96])
     fig.savefig(FIG_DIR / "part2_sram_and_dram_traffic.png", dpi=300)
     plt.close(fig)
@@ -213,7 +214,7 @@ def plot_part2() -> None:
                 ax.text(b.get_x() + b.get_width() / 2, v + 0.05, f"{v:.1f}x", ha="center", va="bottom", fontsize=7.5)
     ax.axhline(1.0, color="black", linestyle=":", linewidth=1)
     ax.set_ylabel("Cycle Slowdown (USER BW=16 / CALC)")
-    ax.set_title("Bandwidth Sensitivity on Fixed $32\\times 32$ Array (16 Words/Cycle DRAM Cap vs Ideal CALC)")
+    ax.set_title("Bandwidth Sensitivity on Fixed $32\\times 32$ Array (USER: 16 Words/Cycle per Interface vs CALC)")
     ax.set_xticks(x)
     ax.set_xticklabels([short_labels.get(w, w) for w in workloads], fontsize=8.5)
     ax.grid(axis="y", linestyle="--", alpha=0.4)
