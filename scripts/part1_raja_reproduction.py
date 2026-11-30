@@ -1,15 +1,3 @@
-"""Compulsory Part 1: Reproduce Tejas Raja (arXiv:2410.22595, Oct 2024).
-
-Runs BOTH:
-  1. Tier 1A: Exact analytical Equations (1)-(3) from Raja (2024) across all
-     8 extreme matrix configurations (M_R, N_R, P_R) in {5, 500}^3 for WS, IS, OS.
-  2. Tier 1B: Cycle-accurate SCALE-Sim v2.0.2 GEMM simulations under:
-       - Matched variable arrays (one stationary tile in SCALE-Sim row/column order)
-       - Fixed 32x32 hardware array (showing how dataflow rankings change when
-         array dimensions cannot resize per workload).
-
-Also audits and quantifies discrepancies between Raja (2024) and SCALE-Sim v2.0.2.
-"""
 
 from __future__ import annotations
 
