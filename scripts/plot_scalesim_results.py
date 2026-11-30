@@ -1,5 +1,3 @@
-"""Generate publication-quality figures for Compulsory Parts 1 & 2."""
-
 from __future__ import annotations
 
 import csv
