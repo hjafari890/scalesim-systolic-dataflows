@@ -1,17 +1,3 @@
-"""Compulsory Part 2: Fixed-Hardware (32x32) Systolic Array Design Exploration.
-
-Evaluates a single fixed 32x32 systolic array (1,024 PEs, 128 kB IFMAP / Filter / OFMAP SRAM)
-across diverse GEMM shapes:
-  - Approximately square matrices
-  - Tall / skinny matrices (large M, small K, N)
-  - Short / wide matrices (small M, large N)
-  - Deep-reduction matrices (large K, small M, N)
-  - Representative SmolLM2-1.7B projection shapes (prefill & single-token decode)
-
-Compares WS, OS, and IS across execution cycles, PE utilization, SRAM accesses, and DRAM accesses
-under both ideal bandwidth (CALC) and constrained bandwidth (USER, 16 words/cycle).
-"""
-
 from __future__ import annotations
 
 import csv
